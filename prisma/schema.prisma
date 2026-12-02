@@ -1,0 +1,528 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  CLIENT
+  CREATOR
+  ADMIN
+}
+
+model City {
+  name      String @id
+  state     String
+  latitude  Float
+  longitude Float
+  /// Lower ranks first in pickers; Karnataka cities are 0.
+  rank      Int    @default(100)
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum CreatorStatus {
+  DRAFT
+  PENDING_REVIEW
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum BookingStatus {
+  REQUESTED
+  QUOTED
+  DECLINED
+  EXPIRED
+  PENDING_PAYMENT
+  CONFIRMED
+  IN_PROGRESS
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+  DISPUTED
+}
+
+enum PaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  PENDING
+  PAID
+}
+
+enum Provider {
+  MOCK
+  RAZORPAY
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+enum ReportTarget {
+  CREATOR
+  PORTFOLIO
+  REVIEW
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO_LINK
+}
+
+model User {
+  id                    String               @id @default(cuid())
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  email                 String               @unique
+  passwordHash          String
+  name                  String
+  phone                 String?
+  avatarUrl             String?
+  role                  Role
+  status                UserStatus           @default(ACTIVE)
+  emailVerifiedAt       DateTime?
+  onboardingCompletedAt DateTime?
+  lastLoginAt           DateTime?
+  sessionVersion        Int                  @default(0)
+  onboardingStep        Int                  @default(1)
+  phoneCountry          String?
+  passwordChangedAt     DateTime?
+  recommendationConsent Boolean              @default(false)
+  consentAt             DateTime?
+  ageConfirmedAt        DateTime?
+  deletedAt             DateTime?
+  resetTokens           PasswordResetToken[]
+  client                ClientProfile?
+  creator               CreatorProfile?
+  notifications         Notification[]
+  messages              Message[]
+  reports               Report[]             @relation("reporter")
+  matchEvents           MatchEvent[]
+}
+
+model ClientProfile {
+  id          String         @id @default(cuid())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  userId      String         @unique
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  city        String?
+  companyName String?
+  interests   String[]
+  bookings    Booking[]
+  reviews     Review[]
+  saved       SavedCreator[]
+  enquiries   Enquiry[]
+}
+
+model CreatorProfile {
+  id                 String                  @id @default(cuid())
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  userId             String                  @unique
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  handle             String                  @unique
+  headline           String                  @default("")
+  bio                String                  @default("")
+  city               String                  @default("")
+  categories         String[]
+  skills             String[]
+  yearsExperience    Int                     @default(0)
+  languages          String[]
+  status             CreatorStatus           @default(DRAFT)
+  rejectionReason    String?
+  ratingAvg          Float                   @default(0)
+  ratingCount        Int                     @default(0)
+  featured           Boolean                 @default(false)
+  payoutUpiId        String?
+  payoutBankName     String?
+  payoutAccountLast4 String?
+  eventTypes         String[] @default([])
+  styles             String[] @default([])
+  radiusKm           Int                     @default(50)
+  priceMinInPaise    Int?
+  priceMaxInPaise    Int?
+  idVerifiedAt       DateTime?
+  verifiedAt         DateTime?
+  approvedAt         DateTime?
+  changesRequested   String?
+  isHidden           Boolean                 @default(false)
+  idDocument         IdDocument?
+  enquiries          Enquiry[]
+  services           Service[]
+  portfolio          PortfolioItem[]
+  rules              AvailabilityRule[]
+  exceptions         AvailabilityException[]
+  bookings           Booking[]
+  payouts            Payout[]
+  reviews            Review[]
+  saved              SavedCreator[]
+
+  @@index([city, status])
+}
+
+model PortfolioItem {
+  id        String         @id @default(cuid())
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  creatorId String
+  creator   CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  mediaUrl  String
+  mediaType MediaType      @default(IMAGE)
+  title     String
+  order     Int
+  isHidden  Boolean        @default(false)
+}
+
+model Service {
+  id              String         @id @default(cuid())
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  creatorId       String
+  creator         CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title           String
+  description     String
+  category        String
+  priceInPaise    Int
+  durationMinutes Int
+  deliveryDays    Int
+  isActive        Boolean        @default(true)
+  order           Int            @default(0)
+  inclusions      String[]
+  bookings        Booking[]
+
+  @@index([category, priceInPaise])
+}
+
+model AvailabilityRule {
+  id          String         @id @default(cuid())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  creatorId   String
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  weekday     Int
+  startMinute Int
+  endMinute   Int
+
+  @@index([creatorId, weekday])
+}
+
+model AvailabilityException {
+  id          String         @id @default(cuid())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  creatorId   String
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  date        DateTime       @db.Date
+  isBlocked   Boolean
+  startMinute Int?
+  endMinute   Int?
+
+  @@unique([creatorId, date])
+}
+
+model Booking {
+  id                 String         @id @default(cuid())
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  code               String         @unique
+  clientId           String
+  client             ClientProfile  @relation(fields: [clientId], references: [id])
+  creatorId          String
+  creator            CreatorProfile @relation(fields: [creatorId], references: [id])
+  serviceId          String
+  service            Service        @relation(fields: [serviceId], references: [id])
+  serviceTitle       String
+  startAt            DateTime
+  endAt              DateTime
+  status             BookingStatus  @default(REQUESTED)
+  notes              String?
+  /// Copied from User.phone when the request is created; never updated.
+  contactPhone       String?
+  eventType          String?
+  city               String?
+  requestExpiresAt   DateTime?
+  quoteAmountInPaise Int?
+  quoteItems         Json?
+  quoteMessage       String?
+  quoteValidUntil    DateTime?
+  quotedAt           DateTime?
+  declineReason      String?
+  matchEventId       String?
+  enquiryId          String?
+  enquiry            Enquiry?       @relation(fields: [enquiryId], references: [id])
+  location           String?
+  isRemote           Boolean        @default(true)
+  subtotalInPaise    Int
+  platformFeeInPaise Int
+  taxInPaise         Int
+  totalInPaise       Int
+  holdExpiresAt      DateTime?
+  cancelledBy        String?
+  cancelReason       String?
+  deliveryLink       String?
+  deliveredAt        DateTime?
+  completedAt        DateTime?
+  payment            Payment?
+  payout             Payout?
+  review             Review?
+  messages           Message[]
+
+  @@index([creatorId, status, startAt])
+  @@index([clientId, status])
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  bookingId         String        @unique
+  booking           Booking       @relation(fields: [bookingId], references: [id])
+  provider          Provider
+  providerOrderId   String?       @unique
+  providerPaymentId String?       @unique
+  refundReference   String?
+  status            PaymentStatus
+  amountInPaise     Int
+  rawPayload        Json?
+  refundedAt        DateTime?
+}
+
+model Payout {
+  id            String         @id @default(cuid())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  creatorId     String
+  creator       CreatorProfile @relation(fields: [creatorId], references: [id])
+  bookingId     String         @unique
+  booking       Booking        @relation(fields: [bookingId], references: [id])
+  amountInPaise Int
+  status        PayoutStatus   @default(PENDING)
+  paidAt        DateTime?
+  reference     String?
+}
+
+model Review {
+  id        String         @id @default(cuid())
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  bookingId String         @unique
+  booking   Booking        @relation(fields: [bookingId], references: [id])
+  clientId  String
+  client    ClientProfile  @relation(fields: [clientId], references: [id])
+  creatorId String
+  creator   CreatorProfile @relation(fields: [creatorId], references: [id])
+  rating    Int
+  comment   String
+  isHidden  Boolean        @default(false)
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  bookingId String?
+  booking   Booking? @relation(fields: [bookingId], references: [id])
+  enquiryId String?
+  enquiry   Enquiry? @relation(fields: [enquiryId], references: [id])
+  senderId  String
+  sender    User     @relation(fields: [senderId], references: [id])
+  body      String
+
+  @@index([bookingId, createdAt])
+  @@index([enquiryId, createdAt])
+}
+
+/// Pre-booking conversation between one client and one creator.
+model Enquiry {
+  id        String         @id @default(cuid())
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  clientId  String
+  client    ClientProfile  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  creatorId String
+  creator   CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  bookings  Booking[]
+
+  @@unique([clientId, creatorId])
+}
+
+/// Private identity document; never exposed publicly.
+model IdDocument {
+  id          String         @id @default(cuid())
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  creatorId   String         @unique
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  kind        String
+  contentType String
+  /// Private Vercel Blob pathname, or null when stored in "data".
+  blobPath    String?
+  data        Bytes?
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  reporterId   String
+  reporter     User         @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   ReportTarget
+  targetId     String
+  creatorId    String
+  reason       String
+  details      String       @default("")
+  status       ReportStatus @default(OPEN)
+  action       String?
+  note         String?
+  resolvedById String?
+  resolvedAt   DateTime?
+
+  @@index([status, createdAt])
+}
+
+/// One search on /find/results. Criteria and ranked ids are stored only with consent.
+model MatchEvent {
+  id          String         @id @default(cuid())
+  createdAt   DateTime       @default(now())
+  userId      String?
+  user        User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  consented   Boolean        @default(false)
+  criteria    Json?
+  rankedIds   String[]
+  resultCount Int
+  latencyMs   Int
+  outcomes    MatchOutcome[]
+
+  @@index([createdAt])
+}
+
+model MatchOutcome {
+  id           String     @id @default(cuid())
+  createdAt    DateTime   @default(now())
+  matchEventId String
+  matchEvent   MatchEvent @relation(fields: [matchEventId], references: [id], onDelete: Cascade)
+  /// VIEW, SHORTLIST, REQUEST or PAID
+  type         String
+  creatorId    String?
+  position     Int?
+
+  @@index([matchEventId, type])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+
+  @@index([userId, readAt, createdAt])
+}
+
+model SavedCreator {
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  clientId    String
+  client      ClientProfile  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  creatorId   String
+  creator     CreatorProfile @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  /// The /find/results query string this creator was saved from, if any.
+  searchQuery String?
+  searchLabel String?
+
+  @@id([clientId, creatorId])
+}
+
+model PlatformSetting {
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  key       String   @id
+  value     Json
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  meta       Json
+
+  @@index([entityType, entityId, createdAt])
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  email     String
+  ip        String
+  userAgent String?
+  role      Role?
+  success   Boolean
+
+  @@index([ip, email, createdAt])
+  @@index([createdAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  createdAt DateTime  @default(now())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  @@index([userId])
+}
+
+enum SyncStatus {
+  PENDING
+  DONE
+  FAILED
+}
+
+/// Outbox for the one-way Google Sheets mirror. One row per entity; a new
+/// change resets it to PENDING.
+model SheetSyncJob {
+  id            String     @id @default(cuid())
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  entity        String
+  entityId      String
+  status        SyncStatus @default(PENDING)
+  attempts      Int        @default(0)
+  nextAttemptAt DateTime   @default(now())
+  lastError     String?
+  syncedAt      DateTime?
+
+  @@unique([entity, entityId])
+  @@index([status, nextAttemptAt])
+}

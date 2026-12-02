@@ -1,0 +1,11 @@
+.local
+.vercel
+.env*
+!.env.example
+.next/
+node_modules/
+test-results/
+playwright-report/
+docs/screenshots/
+WhatsApp Image*.jpeg
+*.tsbuildinfo

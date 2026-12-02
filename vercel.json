@@ -1,0 +1,13 @@
+{
+  "buildCommand": "export DIRECT_URL=\"${DIRECT_URL:-$DATABASE_URL_UNPOOLED}\" && pnpm run build && if [ \"$TAGX_SEED_DEMO\" = \"1\" ]; then pnpm db:seed; fi",
+  "crons": [
+    {
+      "path": "/api/cron/release-holds",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/sheets-sync",
+      "schedule": "30 0 * * *"
+    }
+  ]
+}

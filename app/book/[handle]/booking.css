@@ -1,0 +1,63 @@
+.booking-form h2 {
+  font-size: 28px;
+}
+.service-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+}
+.service-option:has(:checked) {
+  border-color: var(--ink);
+}
+.service-option span {
+  flex: 1;
+}
+.service-option small {
+  display: block;
+  color: var(--muted);
+}
+.date-row {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  padding: 4px;
+}
+.booking-aside {
+  position: sticky;
+  top: 20px;
+}
+.booking-aside .summary {
+  position: static;
+}
+.summary > .btn {
+  width: 100%;
+  margin-top: 20px;
+}
+.paybar {
+  display: none;
+}
+@media (max-width: 767px) {
+  .booking-aside,
+  .booking-aside .summary {
+    display: none;
+  }
+  .paybar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 24px;
+    background: white;
+    border-top: 1px solid var(--line);
+    z-index: 8;
+  }
+  .booking-form {
+    padding-bottom: 80px;
+  }
+}

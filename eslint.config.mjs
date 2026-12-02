@@ -1,0 +1,20 @@
+import { FlatCompat } from "@eslint/eslintrc";
+import { fileURLToPath } from "node:url";
+const compat = new FlatCompat({
+  baseDirectory: fileURLToPath(new URL(".", import.meta.url)),
+});
+const config = [
+  {
+    ignores: [
+      ".next/**",
+      "node_modules/**",
+      ".local/**",
+      "next-env.d.ts",
+      "playwright-report/**",
+      "test-results/**",
+    ],
+  },
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  { rules: { "@next/next/no-img-element": "off" } },
+];
+export default config;

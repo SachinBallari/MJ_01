@@ -1,0 +1,13 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tagx
+      POSTGRES_PASSWORD: tagx_local
+      POSTGRES_DB: tagx
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - tagx-data:/var/lib/postgresql/data
+volumes:
+  tagx-data:
